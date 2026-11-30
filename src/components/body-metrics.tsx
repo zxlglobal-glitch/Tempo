@@ -70,11 +70,11 @@ export default function BodyMetrics({profileId,viewerId}:{profileId:string;viewe
   useEffect(()=>{setDetail(null);},[profileId]);
   useEffect(()=>{
     if(!detail)return;
-    const dismiss=()=>setDetail(null);
-    const key=(e:KeyboardEvent)=>{if(e.key==='Escape')dismiss();};
-    window.addEventListener('scroll',dismiss,{capture:true,passive:true});
+    // Keep the chart open during finger/wheel scrolling of measurement history.
+    // The global capture-phase scroll listener used to dismiss it immediately.
+    const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setDetail(null);};
     window.addEventListener('keydown',key);
-    return()=>{window.removeEventListener('scroll',dismiss,true);window.removeEventListener('keydown',key);};
+    return()=>window.removeEventListener('keydown',key);
   },[detail]);
   const latest=useMemo(()=>{const found={} as Partial<Record<Key,Reading>>;for(const r of readings)if(!found[r.metric_key])found[r.metric_key]=r;return found;},[readings]);
   const selected=items.find(x=>x.key===detail);
