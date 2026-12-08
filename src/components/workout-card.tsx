@@ -201,7 +201,7 @@ export default function WorkoutCard({ workout, userId, detail = false, onDeleted
       {workout.photos.length > 1 && <span className="media-count-badge">Фото · {workout.photos.length}</span>}
     </div>}
     {workout.videos?.length > 0 && <div className="video-gallery">{workout.videos.map((path, index) => <div className="workout-video-card" key={path}>
-      <video className="workout-video" controls preload="metadata" playsInline src={photoUrl(path)} aria-label={`Видео тренировки ${index + 1}`} />
+      <video className="workout-video" controls preload="none" playsInline src={photoUrl(path)} aria-label={`Видео тренировки ${index + 1}`} />
       <span className="video-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 8 5-8 5V7Z"/></svg> Видео {workout.videos.length > 1 ? `${index+1}/${workout.videos.length}` : ''}</span>
     </div>)}</div>}
     {photoIndex !== null && workout.photos[photoIndex] && <div className="photo-lightbox" role="dialog" aria-modal="true" aria-label="Просмотр фото" onClick={() => setPhotoIndex(null)}
