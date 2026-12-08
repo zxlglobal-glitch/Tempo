@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { supabase, photoUrl, displayName, profileFields, type Profile, type Workout } from '@/lib/supabase';
+import { supabase, photoUrl, feedPhotoUrl, displayName, profileFields, type Profile, type Workout } from '@/lib/supabase';
 import { deleteWorkoutAndPhotos } from '@/lib/workout-mutations';
 import { effectiveWorkoutDate } from '@/lib/workout-insights';
 import { errorMessage, socialError } from '@/lib/social';
@@ -192,12 +192,16 @@ export default function WorkoutCard({ workout, userId, detail = false, onDeleted
     <p className="bio">{workout.body}</p>
     {workout.photos.length > 0 && <div className="workout-media-block">
       <div className="gallery">{workout.photos.map((path, index) => <button type="button" className="gallery-item" key={path} onClick={() => setPhotoIndex(index)} aria-label={`Открыть фото ${index + 1} из ${workout.photos.length}`}>
-        <img src={photoUrl(path)} alt={`Фото тренировки «${workout.title}», ${index + 1}`} loading="lazy" />
+        <img src={feedPhotoUrl(path)} alt={`Фото тренировки «${workout.title}», ${index + 1}`} loading="lazy" decoding="async"
+          onError={event => {
+            const original = photoUrl(path);
+            if (event.currentTarget.src !== original) event.currentTarget.src = original;
+          }} />
       </button>)}</div>
       {workout.photos.length > 1 && <span className="media-count-badge">Фото · {workout.photos.length}</span>}
     </div>}
     {workout.videos?.length > 0 && <div className="video-gallery">{workout.videos.map((path, index) => <div className="workout-video-card" key={path}>
-      <video className="workout-video" controls preload="metadata" playsInline src={photoUrl(path)} aria-label={`Видео тренировки ${index + 1}`} />
+      <video className="workout-video" controls preload="none" playsInline src={photoUrl(path)} aria-label={`Видео тренировки ${index + 1}`} />
       <span className="video-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 8 5-8 5V7Z"/></svg> Видео {workout.videos.length > 1 ? `${index+1}/${workout.videos.length}` : ''}</span>
     </div>)}</div>}
     {photoIndex !== null && workout.photos[photoIndex] && <div className="photo-lightbox" role="dialog" aria-modal="true" aria-label="Просмотр фото" onClick={() => setPhotoIndex(null)}

@@ -1,4 +1,4 @@
-import { publishWorkoutPhotos } from './workout-photos';
+import { publishWorkoutPhotos, expandWorkoutPhotoPaths } from './workout-photos';
 
 type EditActions = {
   upload: (file: File) => Promise<string>;
@@ -18,7 +18,7 @@ export async function commitWorkoutEdit(original: string[], retained: string[], 
   });
   const discarded = original.filter(path => !retained.includes(path));
   if (discarded.length) {
-    try { await actions.remove(discarded); }
+    try { await actions.remove(expandWorkoutPhotoPaths(discarded)); }
     catch { return 'Изменения сохранены, но старые фотографии не удалось удалить из хранилища.'; }
   }
   return '';
@@ -31,7 +31,7 @@ export async function deleteWorkoutAndPhotos(actions: {
   // DELETE ... RETURNING supplies the actual deleted row, not stale UI data.
   const paths = await actions.deleteRow();
   if (paths.length) {
-    try { await actions.remove(paths); }
+    try { await actions.remove(expandWorkoutPhotoPaths(paths)); }
     catch { return 'Тренировка удалена, но её фотографии не удалось удалить из хранилища.'; }
   }
   return '';

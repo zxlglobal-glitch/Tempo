@@ -1,4 +1,4 @@
-import { prepareWorkoutMedia, workoutMediaType } from './workout-photos';
+import { prepareWorkoutMedia, workoutMediaType, makeWorkoutFeedPreview, previewPathForWorkout } from './workout-photos';
 import { createClient } from '@supabase/supabase-js';
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -9,6 +9,9 @@ export type Workout = { id: string; user_id: string; title: string; body: string
 export const profileFields = 'id, username, display_name, city, bio, avatar_path, avatar_url, profile_theme';
 export function displayName(profile: Profile | null) { return profile?.display_name || profile?.username || 'Участник'; }
 export function photoUrl(path: string) { return supabase?.storage.from('photos').getPublicUrl(path).data.publicUrl ?? ''; }
+export function feedPhotoUrl(path: string) {
+  return photoUrl(previewPathForWorkout(path) ?? path);
+}
 export function avatarUrl(profile: Profile | null) {
   if (profile?.avatar_path) return supabase?.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl ?? '';
   const legacy = profile?.avatar_url;
@@ -53,9 +56,13 @@ export async function uploadWorkoutMedia(file: File, userId: string) {
     'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov',
   };
   if (!extensions[type]) throw new Error('Неподдерживаемый формат файла.');
-  const path = `${userId}/${crypto.randomUUID()}.${extensions[type]}`;
+  // New workout images get companion previews. Videos and older files keep their URLs.
+  const preview = type.startsWith('image/')
+    ? await makeWorkoutFeedPreview(prepared).catch(() => null)
+    : null;
+  const path = `${userId}/${crypto.randomUUID()}${preview ? '__t1' : ''}.${extensions[type]}`;
   const attempt = async () => supabase!.storage.from('photos').upload(path, prepared, {
-    contentType: type, cacheControl: '3600', upsert: false,
+    contentType: type, cacheControl: '31536000', upsert: false,
   });
   let result = await attempt();
   // Retry temporary connection errors, but never authorization/format/size errors.
@@ -67,6 +74,16 @@ export async function uploadWorkoutMedia(file: File, userId: string) {
     if (/size|large|413/i.test(result.error.message)) throw new Error('Фото слишком большое для загрузки.');
     if (/row.level.security|permission|unauthorized|403/i.test(result.error.message)) throw new Error('Нет доступа к хранилищу. Войдите в аккаунт заново.');
     throw result.error;
+  }
+  if (preview) {
+    const previewPath = previewPathForWorkout(path);
+    if (previewPath) {
+      const { error: previewError } = await supabase.storage.from('photos').upload(previewPath, preview, {
+        contentType: 'image/jpeg', cacheControl: '31536000', upsert: false,
+      });
+      // Originals remain usable if a preview upload fails. Both clients fall back.
+      if (previewError) console.warn('TEMPO preview upload failed', previewError.message);
+    }
   }
   return path;
 }
