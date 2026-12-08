@@ -125,6 +125,41 @@ export async function prepareWorkoutMedia(file: File): Promise<File> {
   }
 }
 
+
+/** A small, cacheable preview for the feed; original bytes remain available in the viewer. */
+export async function makeWorkoutFeedPreview(file: File): Promise<Blob> {
+  const decoded = await decodeImage(file);
+  try {
+    const scale = Math.min(1, 640 / Math.max(decoded.width, decoded.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(decoded.width * scale));
+    canvas.height = Math.max(1, Math.round(decoded.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Недоступен canvas.');
+    // JPEG cannot hold transparency. Keep transparent images readable.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(decoded.source, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.74));
+    if (!blob || blob.type !== 'image/jpeg') throw new Error('Не удалось создать превью.');
+    return blob;
+  } finally { decoded.close(); }
+}
+
+export function previewPathForWorkout(path: string): string | null {
+  if (/^https?:\/\//i.test(path)) return null;
+  const stem = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+  if (!stem.endsWith('__t1') || !/\.[^.]+$/.test(path)) return null;
+  return path.replace(/\.[^.]+$/, '.preview.jpg');
+}
+
+export function expandWorkoutPhotoPaths(paths: string[]): string[] {
+  return paths.flatMap(path => {
+    const preview = previewPathForWorkout(path);
+    return preview ? [path, preview] : [path];
+  });
+}
+
 type MediaPublication = {
   upload: (file: File) => Promise<string>;
   insert: (media: { photos: string[]; videos: string[] }) => Promise<void>;
@@ -163,7 +198,7 @@ export async function publishWorkoutPhotos(files: readonly File[], actions: Medi
   } catch (error) {
     const paths = uploaded.filter((item): item is { path: string; video: boolean } => Boolean(item)).map(item => item.path);
     if (paths.length) {
-      try { await actions.remove(paths); }
+      try { await actions.remove(expandWorkoutPhotoPaths(paths)); }
       catch {
         const message = error instanceof Error ? error.message : 'Не удалось сохранить тренировку.';
         throw new Error(`${message} Не удалось очистить загруженные файлы. Попробуйте позже.`);
