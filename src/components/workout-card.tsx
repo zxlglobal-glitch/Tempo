@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { supabase, photoUrl, displayName, profileFields, type Profile, type Workout } from '@/lib/supabase';
+import { supabase, photoUrl, feedPhotoUrl, displayName, profileFields, type Profile, type Workout } from '@/lib/supabase';
 import { deleteWorkoutAndPhotos } from '@/lib/workout-mutations';
 import { effectiveWorkoutDate } from '@/lib/workout-insights';
 import { errorMessage, socialError } from '@/lib/social';
@@ -192,7 +192,11 @@ export default function WorkoutCard({ workout, userId, detail = false, onDeleted
     <p className="bio">{workout.body}</p>
     {workout.photos.length > 0 && <div className="workout-media-block">
       <div className="gallery">{workout.photos.map((path, index) => <button type="button" className="gallery-item" key={path} onClick={() => setPhotoIndex(index)} aria-label={`Открыть фото ${index + 1} из ${workout.photos.length}`}>
-        <img src={photoUrl(path)} alt={`Фото тренировки «${workout.title}», ${index + 1}`} loading="lazy" />
+        <img src={feedPhotoUrl(path)} alt={`Фото тренировки «${workout.title}», ${index + 1}`} loading="lazy" decoding="async"
+          onError={event => {
+            const original = photoUrl(path);
+            if (event.currentTarget.src !== original) event.currentTarget.src = original;
+          }} />
       </button>)}</div>
       {workout.photos.length > 1 && <span className="media-count-badge">Фото · {workout.photos.length}</span>}
     </div>}
